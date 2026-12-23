@@ -210,7 +210,9 @@ void main() {
     expect(calls.held, isEmpty);
   });
 
-  test('Linux holds the screen over D-Bus, and lets go of it', () async {
+  // There are no D-Bus servers on Windows: the test would only wait.
+  test('Linux holds the screen over D-Bus, and lets go of it',
+      testOn: '!windows', () async {
     final DBusServer server = DBusServer();
     addTearDown(server.close);
     final DBusAddress address = await server.listenAddress(
