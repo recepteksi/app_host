@@ -93,4 +93,19 @@ class AppHostTest {
         Settings.Secure.putLong(app.contentResolver, "attentive_timeout", -1L)
         assertEquals(0L, Device.info(app)["sleepMs"])
     }
+
+    @Test
+    fun `an old choice that is written wrong, or is no yes or no, does not count`() {
+        val old = app.getSharedPreferences("board", Context.MODE_PRIVATE).edit()
+        old.putString("words", "true").putBoolean("on", true).commit()
+        for (import in listOf("board", "board/", "board/on/x", "board/words", "board/missing")) {
+            wish {
+                putBoolean(meta, false)
+                putString("$meta.IMPORT", import)
+            }
+            assertFalse(import, held())
+        }
+        wish { putString("$meta.IMPORT", "board/on") }
+        assertTrue(held())
+    }
 }
