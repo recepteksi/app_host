@@ -8,6 +8,16 @@ public class AppHostPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelega
   private var online = true
   private var link: String?
 
+  // The system's own; replaced in tests.
+  var infoPlist: (String) -> Any? = Bundle.main.object(forInfoDictionaryKey:)
+  var folder: () throws -> URL = {
+    try FileManager.default.url(
+      for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+  }
+  var opens: (URL, @escaping (Bool) -> Void) -> Void = { url, done in
+    UIApplication.shared.open(url, completionHandler: done)
+  }
+
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "app_host", binaryMessenger: registrar.messenger())
     let plugin = AppHostPlugin()
@@ -39,13 +49,9 @@ public class AppHostPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelega
         result(false)
         return
       }
-      open(url, result)
+      opens(url) { result($0) }
     case "openSettings":
-      guard let url = URL(string: UIApplication.openSettingsURLString) else {
-        result(false)
-        return
-      }
-      open(url, result)
+      opens(URL(string: UIApplication.openSettingsURLString)!) { result($0) }
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -53,23 +59,24 @@ public class AppHostPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelega
 
   /// Application Support: kept, backed up, never shown to the user.
   private func filesDir() -> String? {
-    let all = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
-    guard let dir = all.first else { return nil }
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    return dir.path
+    do {
+      return try folder().path
+    } catch {
+      NSLog("app_host: no folder for files: \(error)")
+      return nil
+    }
   }
 
   /// What was chosen, else `AppHostKeepScreenOn` in Info.plist, else off.
   private var keepScreenOn: Bool {
     UserDefaults.standard.object(forKey: Self.keepKey) as? Bool
-      ?? Bundle.main.object(forInfoDictionaryKey: "AppHostKeepScreenOn") as? Bool ?? false
+      ?? infoPlist("AppHostKeepScreenOn") as? Bool ?? false
   }
 
   private func info() -> [String: Any] {
     [
-      "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        ?? "",
-      "id": Bundle.main.bundleIdentifier ?? "",
+      "version": infoPlist("CFBundleShortVersionString") as? String ?? "",
+      "id": infoPlist("CFBundleIdentifier") as? String ?? "",
       "tv": false,
       "lowRam": false,
       "sleepMs": 0,
@@ -88,10 +95,6 @@ public class AppHostPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelega
   private func applyKeepScreenOn() {
     let on = keepScreenOn
     DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = on }
-  }
-
-  private func open(_ url: URL, _ result: @escaping FlutterResult) {
-    UIApplication.shared.open(url) { opened in result(opened) }
   }
 
   // False everywhere below: other plugins may want the link too.
