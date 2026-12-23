@@ -4,10 +4,8 @@ What a Flutter app asks the device it runs on, in one small plugin: version, tel
 folder for files, online or not, keep the screen on, links and system settings.
 
 ## Install
-```yaml
-dependencies:
-  app_host:
-    git: https://github.com/recepteksi/app_host.git
+```sh
+flutter pub add app_host
 ```
 ```dart
 import 'package:app_host/app_host.dart';
@@ -55,6 +53,10 @@ them in depth.
 ## Links
 Declare the scheme yourself: an `intent-filter` on Android, `CFBundleURLTypes` on Apple. Android 11
 and later also need a `<queries>` entry for what `openUrl` should open.
+
+## Tested
+Android 14 and 16 on TV emulators, and unit tests on Android 7, 11, 14 and 15; macOS and web by running. iOS
+builds. Windows and Linux only with stand-ins for the system, not yet on real machines.
 
 ## Example
 [`example/`](example) is a small app to run and copy from.
