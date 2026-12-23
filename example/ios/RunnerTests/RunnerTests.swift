@@ -21,12 +21,14 @@ final class RunnerTests {
     #expect(info?["id"] as? String == Bundle.main.bundleIdentifier)
     #expect((info?["version"] as? String)?.isEmpty == false)
     #expect(info?["tv"] as? Bool == false)
+    #expect(info?["lowRam"] as? Bool == false)
     #expect(ask("online") as? Bool == true)
     #expect(ask("sing") as? NSObject == FlutterMethodNotImplemented)
   }
 
   @Test func whatNobodyChoseComesFromInfoPlist() {
     #expect(ask("setKeepScreenOn") == nil)  // No answer is a no.
+    #expect((ask("info") as? [String: Any])?["keepScreenOn"] as? Bool == false)
     UserDefaults.standard.removeObject(forKey: "keepScreenOn")
     plugin.infoPlist = { $0 == "AppHostKeepScreenOn" ? true : nil }
     #expect((ask("info") as? [String: Any])?["keepScreenOn"] as? Bool == true)
@@ -83,5 +85,12 @@ final class RunnerTests {
     #expect(plugin.scene(scene, willConnectTo: scene.session, options: nil) == false)
     #expect(ask("takeLink") as? String == "board://pair/1")
     #expect(ask("takeLink") == nil)
+  }
+
+  /// The computer that runs this has a network; the first answer of the system says so.
+  @Test func theSystemIsAskedWhetherThereIsANetwork() async throws {
+    plugin.watchNetwork()
+    try await Task.sleep(nanoseconds: 1_000_000_000)
+    #expect(ask("online") as? Bool == true)
   }
 }

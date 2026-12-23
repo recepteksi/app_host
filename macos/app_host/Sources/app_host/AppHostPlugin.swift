@@ -82,7 +82,7 @@ public class AppHostPlugin: NSObject, FlutterPlugin, FlutterAppLifecycleDelegate
     ]
   }
 
-  private func watchNetwork() {
+  func watchNetwork() {
     monitor.pathUpdateHandler = { [weak self] path in
       let now = path.status == .satisfied
       DispatchQueue.main.async { self?.online = now }
