@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 
 /** Android 7 (oldest supported), 11 and 14, on the computer. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [24, 30, 34, 35, 36], application = Application::class)
+@Config(sdk = [24, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36], application = Application::class)
 class AppHostTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val meta = "dev.recepteksi.app_host.KEEP_SCREEN_ON"

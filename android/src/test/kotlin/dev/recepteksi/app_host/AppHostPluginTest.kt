@@ -26,7 +26,7 @@ import org.robolectric.shadows.ShadowNetworkCapabilities
 
 /** The answers Dart gets. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [24, 30, 34, 35, 36], application = Application::class)
+@Config(sdk = [24, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36], application = Application::class)
 class AppHostPluginTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val plugin = AppHostPlugin()
