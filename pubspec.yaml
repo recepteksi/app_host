@@ -1,0 +1,48 @@
+name: app_host
+description: What an app asks the device it runs on. Private folder, online or not, version, TV or phone, keeping the screen on, the link that opened it.
+version: 0.1.0
+repository: https://github.com/recepteksi/app_host
+publish_to: none # not on pub.dev yet
+topics:
+  - device
+  - android-tv
+  - kiosk
+  - wakelock
+  - deep-link
+
+environment:
+  sdk: ^3.6.0
+  flutter: '>=3.27.0'
+
+dependencies:
+  dbus: ^0.7.11
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.recepteksi.app_host
+        pluginClass: AppHostPlugin
+      ios:
+        pluginClass: AppHostPlugin
+      linux:
+        dartPluginClass: LinuxAppHost
+        dartFileName: src/linux_app_host.dart
+      macos:
+        pluginClass: AppHostPlugin
+      web:
+        pluginClass: WebAppHost
+        fileName: src/web_app_host.dart
+      windows:
+        dartPluginClass: WindowsAppHost
+        dartFileName: src/windows_app_host.dart
