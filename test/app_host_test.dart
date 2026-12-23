@@ -71,4 +71,44 @@ void main() {
     expect(await AppHost.openSettings(), isFalse);
     expect(calls, isEmpty);
   });
+
+  void answer(Future<Object?> Function(MethodCall) f) =>
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('app_host'), f);
+
+  test('every fact is its own, and none is made up', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    for (final String yes in <String>['tv', 'lowRam', 'keepScreenOn']) {
+      answer((_) async => <String, Object>{yes: true});
+      final HostInfo i = await AppHost.info();
+      expect(
+        (i.isTv, i.lowRam, i.keepsScreenOn),
+        (yes == 'tv', yes == 'lowRam', yes == 'keepScreenOn'),
+      );
+    }
+    const HostInfo i = HostInfo();
+    expect((i.isTv, i.lowRam, i.keepsScreenOn), (false, false, false));
+  });
+
+  test('all settings, unless the page for the time is asked for', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await AppHost.openSettings();
+    expect(calls.single.arguments, 'all');
+  });
+
+  test('without an answer nothing opened, and there may be a network',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    answer((_) async => null);
+    expect(await AppHost.openSettings(), isFalse);
+    expect(await AppHost.openUrl(Uri.parse('https://example.com')), isFalse);
+    expect(await AppHost.isOnline(), isTrue);
+  });
+
+  test('a system that fails says so to the app', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    answer((_) async => throw PlatformException(code: 'no'));
+    await expectLater(
+        AppHost.keepScreenOn(on: true), throwsA(isA<PlatformException>()));
+  });
 }

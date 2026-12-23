@@ -261,4 +261,10 @@ void main() {
       ..hold(true)
       ..hold(false);
   });
+
+  test('without a folder nobody chose to hold the screen', () async {
+    final LinuxAppHost l = LinuxAppHost(
+        environment: <String, String>{}, app: '${dir.path}/none/x');
+    expect((await l.info()).keepsScreenOn, isFalse);
+  });
 }
