@@ -1,11 +1,12 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_host/app_host.dart';
 import 'package:app_host/src/desktop_app_host.dart';
-import 'package:app_host/src/host_info.dart';
 import 'package:app_host/src/linux_app_host.dart';
 import 'package:app_host/src/windows_app_host.dart';
 import 'package:dbus/dbus.dart';
@@ -20,6 +21,20 @@ final class _Calls extends WindowsCalls {
 
   @override
   String commandLine() => line;
+}
+
+/// The desktop's service that keeps the screen on.
+class _ScreenSaver extends DBusObject {
+  _ScreenSaver() : super(DBusObjectPath('/org/freedesktop/ScreenSaver'));
+
+  String? by;
+
+  @override
+  Future<DBusMethodResponse> handleMethodCall(DBusMethodCall c) async {
+    expect(c.name, 'Inhibit');
+    by = c.sender;
+    return DBusMethodSuccessResponse(<DBusValue>[const DBusUint32(1)]);
+  }
 }
 
 void main() {
@@ -106,6 +121,19 @@ void main() {
     expect(await l.openUrl(Uri.parse('https://example.com')), isFalse);
   });
 
+  // GNOME's settings program runs for as long as its window is open, and the
+  // answer waited for it (2026-12-23).
+  test('settings that stay open are an answer, not a wait', () async {
+    final LinuxAppHost l = LinuxAppHost(
+      environment: <String, String>{},
+      run: (String p, List<String> a) => Completer<ProcessResult>().future,
+    );
+    expect(
+      await l.openSettings(date: false).timeout(const Duration(seconds: 10)),
+      isTrue,
+    );
+  });
+
   test('Linux keeps its data where the desktop says', () async {
     expect(
       await linux(<String, String>{'HOME': dir.path}).filesDir(),
@@ -130,5 +158,105 @@ void main() {
     await l.keepScreenOn(on: true);
     expect((await l.info()).keepsScreenOn, isTrue);
     await l.keepScreenOn(on: false);
+  });
+
+  test('online means a connection; when it cannot be told, yes', () async {
+    LinuxAppHost with_(Networks n) => LinuxAppHost(
+          environment: <String, String>{},
+          networks: n,
+        );
+    expect(await with_(() async => <NetworkInterface>[]).isOnline(), isFalse);
+    expect(await with_(NetworkInterface.list).isOnline(), isA<bool>());
+    expect(
+      await with_(() async => throw const SocketException('no')).isOnline(),
+      isTrue,
+    );
+  });
+
+  test('a program that ends with an error opened nothing', () async {
+    final LinuxAppHost l = LinuxAppHost(
+      environment: <String, String>{},
+      run: (String p, List<String> a) async => ProcessResult(1, 3, '', ''),
+    );
+    expect(await l.openUrl(Uri.parse('https://example.com')), isFalse);
+    expect(await l.openSettings(date: false), isFalse);
+  });
+
+  test('Windows settings, all of them or the page for the time', () async {
+    await windows().openSettings(date: false);
+    await windows().openSettings(date: true);
+    expect(ran.map((String s) => s.split(' ').last), <String>[
+      'ms-settings:',
+      'ms-settings:dateandtime',
+    ]);
+  });
+
+  test('without version.json there is no folder and no crash', () async {
+    final WindowsAppHost w = WindowsAppHost(
+      environment: <String, String>{'APPDATA': dir.path},
+      app: '${dir.path}/nowhere',
+      calls: calls,
+    );
+    expect((await w.info()).version, isEmpty);
+    expect(await w.filesDir(), isNull);
+    await w.keepScreenOn(on: true);
+    expect(calls.held, <bool>[true], reason: 'held, only not remembered');
+  });
+
+  test('a broken version.json does not stop the start of the app', () async {
+    File('${dir.path}/app/data/flutter_assets/version.json')
+        .writeAsStringSync('{');
+    await windows().applyChoice();
+    expect(calls.held, isEmpty);
+  });
+
+  test('Linux holds the screen over D-Bus, and lets go of it', () async {
+    final DBusServer server = DBusServer();
+    addTearDown(server.close);
+    final DBusAddress address = await server.listenAddress(
+      DBusAddress.unix(dir: Directory.systemTemp),
+    );
+    DBusClient connect() =>
+        DBusClient(address, authClient: DBusAuthClient(uid: '0'));
+    final DBusClient desktop = connect();
+    addTearDown(desktop.close);
+    final _ScreenSaver saver = _ScreenSaver();
+    await desktop.registerObject(saver);
+    await desktop.requestName('org.freedesktop.ScreenSaver');
+    final LinuxAppHost l = LinuxAppHost(
+      environment: <String, String>{'HOME': dir.path},
+      app: '${dir.path}/app',
+      bus: connect,
+    );
+    await l.keepScreenOn(on: true);
+    expect(await desktop.nameHasOwner(saver.by!), isTrue);
+    await l.keepScreenOn(on: false);
+    // The desktop ends the hold when the connection is gone.
+    while (await desktop.nameHasOwner(saver.by!)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  });
+
+  test('Flutter registers it', () {
+    final AppHostBackend before = AppHostBackend.instance;
+    addTearDown(() => AppHostBackend.instance = before);
+    LinuxAppHost.registerWith();
+    expect(AppHostBackend.instance, isA<LinuxAppHost>());
+    WindowsAppHost.registerWith();
+    expect(AppHostBackend.instance, isA<WindowsAppHost>());
+  });
+
+  test('the real command line', testOn: 'linux || windows', () async {
+    final DesktopAppHost host =
+        Platform.isWindows ? WindowsAppHost() : LinuxAppHost();
+    // ignore: invalid_use_of_protected_member
+    expect(host.commandLine(), isNotEmpty);
+    expect(await host.takeLink(), isNull);
+  });
+
+  test('the real calls hold the screen and let go', testOn: 'windows', () {
+    WindowsCalls()
+      ..hold(true)
+      ..hold(false);
   });
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 import 'package:web/web.dart' as web;
 
@@ -25,19 +26,25 @@ final class WebAppHost extends AppHostBackend {
 
   static const String _key = 'app_host.keepScreenOn';
   web.WakeLockSentinel? _lock;
+  Future<void> _last = Future<void>.value();
   bool _taken = false;
 
   bool get _keeps {
     try {
       return web.window.localStorage.getItem(_key) == 'true';
-    } on Object {
-      return false; // A browser that blocks storage.
+    } on Object catch (e) {
+      debugPrint('app_host: this browser blocks storage: $e');
+      return false;
     }
   }
 
   void _apply() => unawaited(_hold(_keeps));
 
-  Future<void> _hold(bool on) async {
+  /// One after another: the browser takes a moment to give a lock, and one that
+  /// came after the next choice stayed on for good.
+  Future<void> _hold(bool on) => _last = _last.then((_) => _set(on));
+
+  Future<void> _set(bool on) async {
     try {
       final web.WakeLockSentinel? old = _lock;
       _lock = null;
@@ -45,8 +52,9 @@ final class WebAppHost extends AppHostBackend {
       if (!on || web.document.visibilityState != 'visible') return;
       if (!web.window.navigator.has('wakeLock')) return;
       _lock = await web.window.navigator.wakeLock.request('screen').toDart;
-    } on Object {
-      // Refused: battery saver, or no https. The next return tries again.
+    } on Object catch (e) {
+      // Battery saver, or no https. The next return to the page tries again.
+      debugPrint('app_host: the browser does not hold the screen on: $e');
     }
   }
 
@@ -63,8 +71,9 @@ final class WebAppHost extends AppHostBackend {
       if (r.ok) {
         v = jsonDecode((await r.text().toDart).toDart) as Map<Object?, Object?>;
       }
-    } on Object {
+    } on Object catch (e) {
       // Offline or not there: the version stays empty.
+      debugPrint('app_host: version.json: $e');
     }
     return HostInfo(
       version: v['version'] as String? ?? '',
@@ -83,8 +92,8 @@ final class WebAppHost extends AppHostBackend {
   Future<void> keepScreenOn({required bool on}) async {
     try {
       web.window.localStorage.setItem(_key, '$on');
-    } on Object {
-      // Not remembered, but done.
+    } on Object catch (e) {
+      debugPrint('app_host: the choice is not remembered: $e');
     }
     await _hold(on);
   }

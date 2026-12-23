@@ -10,18 +10,30 @@ import 'host_info.dart';
 /// Starts a program; replaced in tests.
 typedef Run = Future<ProcessResult> Function(String program, List<String> args);
 
+/// Lists the network connections; replaced in tests.
+typedef Networks = Future<List<NetworkInterface>> Function();
+
 /// Windows and Linux, in Dart: Flutter puts a `version.json` beside every
 /// desktop app, and the choice about the screen is a small file in its folder.
 abstract class DesktopAppHost extends AppHostBackend {
   /// The arguments are for tests.
-  DesktopAppHost({Run? run, Map<String, String>? environment, String? app})
-      : _run = run ?? Process.run,
+  DesktopAppHost({
+    Run? run,
+    Map<String, String>? environment,
+    String? app,
+    Networks? networks,
+  })  : _run = run ?? Process.run,
+        _networks = networks ?? NetworkInterface.list,
         env = environment ?? Platform.environment,
         _app = app ?? File(Platform.resolvedExecutable).parent.path;
 
   static final RegExp _link = RegExp(r'[A-Za-z][A-Za-z0-9+.\-]+://[^\s"\x00]+');
 
+  /// A program that has not failed by then has opened its window.
+  static const Duration _opening = Duration(seconds: 3);
+
   final Run _run;
+  final Networks _networks;
 
   /// The environment variables.
   @protected
@@ -103,8 +115,9 @@ abstract class DesktopAppHost extends AppHostBackend {
   @override
   Future<bool> isOnline() async {
     try {
-      return (await NetworkInterface.list()).isNotEmpty;
-    } on SocketException {
+      return (await _networks()).isNotEmpty;
+    } on SocketException catch (e) {
+      debugPrint('app_host: cannot tell whether there is a network: $e');
       return true;
     }
   }
@@ -129,9 +142,15 @@ abstract class DesktopAppHost extends AppHostBackend {
 
   Future<bool> _start(List<String> c) async {
     try {
-      return (await _run(c.first, c.sublist(1))).exitCode == 0;
-    } on ProcessException {
-      return false;
+      // Some desktops' programs run for as long as their window is open.
+      final int? code = await _run(c.first, c.sublist(1))
+          .then<int?>((ProcessResult r) => r.exitCode)
+          .timeout(_opening, onTimeout: () => null);
+      if (code == null || code == 0) return true;
+      debugPrint('app_host: ${c.first} ended with $code');
+    } on ProcessException catch (e) {
+      debugPrint('app_host: $e');
     }
+    return false;
   }
 }

@@ -46,21 +46,17 @@ internal object Device {
      * The "turn off when the remote is not used" timer of Android 11+ TVs, 0 without one. It works
      * even while an app keeps the screen on.
      */
-    private fun sleepMs(c: Context): Long = try {
+    private fun sleepMs(c: Context): Long = attempt("the TV's sleep timer", 0L) {
         val res = Resources.getSystem()
         val id = res.getIdentifier("config_attentiveTimeout", "integer", "android")
         val factory = if (id == 0) -1L else res.getInteger(id).toLong()
         Settings.Secure.getLong(c.contentResolver, "attentive_timeout", factory).coerceAtLeast(0L)
-    } catch (_: Exception) {
-        0L
     }
 
     /** True when it cannot be told: let the request itself find out. */
-    fun online(c: Context): Boolean = try {
+    fun online(c: Context): Boolean = attempt("the network's state", true) {
         val cm = c.getSystemService(ConnectivityManager::class.java)
         cm.getNetworkCapabilities(cm.activeNetwork)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-    } catch (_: Exception) {
-        true
     }
 }

@@ -1,6 +1,6 @@
 name: app_host
 description: What an app asks the device it runs on. Private folder, online or not, version, TV or phone, keeping the screen on, the link that opened it.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/recepteksi/app_host
 issue_tracker: https://github.com/recepteksi/app_host/issues
 topics:

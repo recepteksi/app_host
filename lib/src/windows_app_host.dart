@@ -42,6 +42,7 @@ final class WindowsAppHost extends DesktopAppHost {
     super.run,
     super.environment,
     super.app,
+    super.networks,
     WindowsCalls? calls,
   }) : _calls = calls ?? WindowsCalls();
 

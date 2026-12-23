@@ -42,10 +42,8 @@ internal object KeepScreenOn {
 
     /** aapt stores "true" as a boolean, so not getString. */
     @Suppress("DEPRECATION")
-    private fun meta(c: Context, name: String): String? = try {
+    private fun meta(c: Context, name: String): String? = attempt("the manifest", null) {
         c.packageManager.getApplicationInfo(c.packageName, PackageManager.GET_META_DATA)
             .metaData?.get(name)?.toString()
-    } catch (_: PackageManager.NameNotFoundException) {
-        null
     }
 }

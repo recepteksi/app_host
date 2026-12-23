@@ -15,6 +15,7 @@ final class LinuxAppHost extends DesktopAppHost {
     super.run,
     super.environment,
     super.app,
+    super.networks,
     DBusClient Function()? bus,
   }) : _bus = bus ?? DBusClient.session;
 

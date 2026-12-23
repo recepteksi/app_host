@@ -86,10 +86,8 @@ class AppHostPlugin :
         }
     }
 
-    private fun start(i: Intent): Boolean = try {
+    private fun start(i: Intent): Boolean = attempt("nothing opens $i", false) {
         (binding?.activity ?: app).startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
-    } catch (_: Exception) {
-        false
     }
 }

@@ -55,8 +55,10 @@ Declare the scheme yourself: an `intent-filter` on Android, `CFBundleURLTypes` o
 and later also need a `<queries>` entry for what `openUrl` should open.
 
 ## Tested
-Android 14 and 16 on TV emulators, and unit tests on Android 7, 11, 14 and 15; macOS and web by running. iOS
-builds. Windows and Linux only with stand-ins for the system, not yet on real machines.
+Every push runs all tests on Linux, Windows, macOS, a browser and Android 7 to 16 and an iPhone simulator, and fails when a line of
+Dart, Kotlin or Swift was not run. (Browser code cannot be measured; it has a test for each way through it.)
+Also by hand: TV emulators with Android 14 and 16, macOS and web. In the tests the systems' own windows are stand-ins;
+not yet on real Windows and Linux desktops.
 
 ## Example
 [`example/`](example) is a small app to run and copy from.
